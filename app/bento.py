@@ -1,4 +1,6 @@
 import bentoml
+from PIL import Image
+
 from models import load_image_model
 
 
@@ -10,6 +12,6 @@ class Generate:
         self.pipe = load_image_model()
 
     @bentoml.api(route="/generate/image")
-    def generate(self, prompt: str) -> str:
+    def generate(self, prompt: str) -> Image.Image:
         output = self.pipe(prompt, num_inference_steps=10).images[0]
         return output

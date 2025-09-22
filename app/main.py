@@ -8,10 +8,10 @@ from uuid import uuid4
 
 import httpx
 from PIL import Image
-from fastapi import FastAPI, status, File, Request, Response
+from fastapi import FastAPI, status, File, Request, Response, Body, HTTPException
 from fastapi.responses import StreamingResponse
 from openai import OpenAI
-from models import (
+from app.models import (
     load_text_model,
     generate_text,
     load_image_model,
@@ -23,15 +23,18 @@ from models import (
     load_3d_model,
     generate_3d_geometry,
 )
-from schemas import VoicePresets
-from utils import (
+from app.schemas import VoicePresets, TextModelRequest, TextModelResponse
+from app.utils import (
     audio_array_to_buffer,
     img_to_bytes,
     export_to_video_buffer,
-    mesh_to_obj_buffer,
+    mesh_to_obj_buffer, count_tokens,
 )
 
-openai_client = OpenAI()
+openai_client = OpenAI(
+    base_url="https://openrouter.ai/api/v1",
+    api_key="123",
+)
 system_prompt = "You are a helpful assistant."
 
 models = {}
@@ -63,7 +66,7 @@ csv_header = [
 
 @app.middleware("http")
 async def monitor_service(
-    req: Request, call_next: Callable[[Request], Awaitable[Response]]
+        req: Request, call_next: Callable[[Request], Awaitable[Response]]
 ) -> Response:
     request_id = uuid4().hex
     request_datetime = datetime.now(timezone.utc).isoformat()
@@ -108,11 +111,18 @@ def chat_controller(prompt: str = "Inspire me") -> dict:
     return {"statement": statement}
 
 
-@app.get("/generate/text")
-def serve_language_model_controller(prompt: str) -> str:
+@app.post("/generate/text")
+def serve_language_model_controller(request: Request, body: TextModelRequest = Body(...)) -> TextModelResponse:
+    if body.model not in ['tinyLlama', 'gemma2b']:
+        raise HTTPException(
+            detail=f'Model {body.model} is not supported.',
+            status_code=status.HTTP_400_BAD_REQUEST,
+        )
+
     pipe = load_text_model()
-    output = generate_text(pipe, prompt)
-    return output
+    output = generate_text(pipe, body.prompt, body.language)
+    tokens = count_tokens(body.prompt) + count_tokens(output)
+    return TextModelResponse(content=output)
 
 
 @app.get(
@@ -121,8 +131,8 @@ def serve_language_model_controller(prompt: str) -> str:
     response_class=StreamingResponse,
 )
 def serve_text_to_audio_model_controller(
-    prompt: str,
-    preset: VoicePresets = "v2/en_speaker_1",
+        prompt: str,
+        preset: VoicePresets = "v2/en_speaker_1",
 ):
     processor, model = load_audio_model()
     output, sample_rate = generate_audio(processor, model, prompt, preset)
@@ -147,7 +157,7 @@ def serve_text_to_image_model_controller(prompt: str):
     response_class=StreamingResponse,
 )
 def serve_image_to_video_model_controller(
-    image: bytes = File(...), num_frames: int = 25
+        image: bytes = File(...), num_frames: int = 25
 ):
     image = Image.open(BytesIO(image))
     model = load_video_model()
@@ -163,7 +173,7 @@ def serve_image_to_video_model_controller(
     response_class=StreamingResponse,
 )
 def serve_text_to_3d_model_controller(
-    prompt: str, num_inference_steps: int = 25
+        prompt: str, num_inference_steps: int = 25
 ):
     model = load_3d_model()
     mesh = generate_3d_geometry(model, prompt, num_inference_steps)
