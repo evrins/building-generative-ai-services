@@ -15,7 +15,7 @@ from diffusers import (
     ShapEPipeline,
 )
 from PIL import Image
-from schemas import VoicePresets
+from app.schemas import VoicePresets
 
 
 device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
@@ -34,8 +34,9 @@ device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 def load_text_model():
     pipe = pipeline(
         "text-generation",
-        model="TinyLlama/TinyLlama-1.1B-Chat-v1.0",
-        torch_dtype=torch.bfloat16,
+        # model="TinyLlama/TinyLlama-1.1B-Chat-v1.0",
+        model="Qwen/Qwen3-1.7B",
+        dtype=torch.bfloat16,
         device=device,
     )
     return pipe

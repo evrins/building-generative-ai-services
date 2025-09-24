@@ -13,11 +13,13 @@ from pydantic import (
     HttpUrl,
 )
 
-from utils import count_tokens
+from app.utils import count_tokens
 
 VoicePresets = Literal["v2/en_speaker_1", "v2/en_speaker_9"]
 
-SupportedTextModels: TypeAlias = Literal["gpt-3.5", "gpt-4"]
+SupportedModel: TypeAlias = Literal["gpt-3.5", "gpt-4"]
+
+SupportedTextModels: TypeAlias = Literal["gpt-3.5", "gpt-3.5-turbo", "gpt-4", "gpt-4o"]
 TokenCount = Annotated[int, Field(ge=0)]
 PriceTable: TypeAlias = dict[SupportedTextModels, float]
 price_table: PriceTable = {"gpt-3.5": 0.0030, "gpt-4": 0.0200}
@@ -41,7 +43,7 @@ def is_square_image(value: ImageSize) -> ImageSize:
 
 @validate_call
 def is_valid_inference_step(
-    num_inference_steps: int, model: SupportedImageModels
+        num_inference_steps: int, model: SupportedImageModels
 ) -> int:
     if model == "tinysd" and num_inference_steps > 2000:
         raise ValueError(

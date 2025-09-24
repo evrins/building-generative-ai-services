@@ -12,7 +12,7 @@ import torch
 from diffusers.pipelines.shap_e.renderer import MeshDecoderOutput
 from loguru import logger
 
-from schemas import SupportedModel, price_table
+# from app.schemas import SupportedModel, price_table
 
 
 def audio_array_to_buffer(audio_array: np.ndarray, sample_rate: int) -> BytesIO:
@@ -77,16 +77,16 @@ def count_tokens(text: str | None) -> int:
     return len(enc.encode(text))
 
 
-def calculate_usage_costs(
-    prompt: str,
-    response: str | None,
-    model: SupportedModel,
-) -> tuple[float, float, float]:
-    if model not in price_table:
-        # raise at runtime - in case someone ignores type errors
-        raise ValueError(f"Cost calculation is not supported for {model} model.")
-    price = price_table[model]
-    req_costs = price * count_tokens(prompt) / 1000
-    res_costs = price * count_tokens(response) / 1000
-    total_costs = req_costs + res_costs
-    return req_costs, res_costs, total_costs
+# def calculate_usage_costs(
+#     prompt: str,
+#     response: str | None,
+#     model: SupportedModel,
+# ) -> tuple[float, float, float]:
+#     if model not in price_table:
+#         # raise at runtime - in case someone ignores type errors
+#         raise ValueError(f"Cost calculation is not supported for {model} model.")
+#     price = price_table[model]
+#     req_costs = price * count_tokens(prompt) / 1000
+#     res_costs = price * count_tokens(response) / 1000
+#     total_costs = req_costs + res_costs
+#     return req_costs, res_costs, total_costs

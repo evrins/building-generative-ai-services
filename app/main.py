@@ -1,17 +1,24 @@
+import os
 from contextlib import asynccontextmanager
-from typing import AsyncIterator, Awaitable, Callable
+from typing import AsyncIterator, Awaitable, Callable, Annotated
 from io import BytesIO
 import csv
 import time
 from datetime import datetime, timezone
 from uuid import uuid4
 
+import dotenv
 import httpx
+import ollama
 from PIL import Image
-from fastapi import FastAPI, status, File, Request, Response
+from fastapi import FastAPI, status, File, Request, Response, Body, UploadFile, HTTPException
+from fastapi.params import Depends
 from fastapi.responses import StreamingResponse
 from openai import OpenAI
-from models import (
+from starlette.background import BackgroundTasks
+
+from app.dependencies import get_urls_content, get_rag_content
+from app.models import (
     load_text_model,
     generate_text,
     load_image_model,
@@ -23,15 +30,24 @@ from models import (
     load_3d_model,
     generate_3d_geometry,
 )
-from schemas import VoicePresets
-from utils import (
+from app.rag.extractor import pdf_text_extractor
+from app.rag.service import vector_service
+from app.schemas import VoicePresets, TextModelRequest, TextModelResponse
+from app.upload import save_file
+from app.utils import (
     audio_array_to_buffer,
     img_to_bytes,
     export_to_video_buffer,
     mesh_to_obj_buffer,
 )
 
-openai_client = OpenAI()
+dotenv.load_dotenv()
+
+openai_client = OpenAI(
+    base_url="https://openrouter.ai/api/v1",
+    api_key=os.getenv("OPENROUTER_API_KEY"),
+)
+
 system_prompt = "You are a helpful assistant."
 
 models = {}
@@ -39,7 +55,8 @@ models = {}
 
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
-    models["text2image"] = load_image_model()
+    models['text'] = load_text_model()
+    # models["text2image"] = load_image_model()
 
     yield
 
@@ -63,7 +80,7 @@ csv_header = [
 
 @app.middleware("http")
 async def monitor_service(
-    req: Request, call_next: Callable[[Request], Awaitable[Response]]
+        req: Request, call_next: Callable[[Request], Awaitable[Response]]
 ) -> Response:
     request_id = uuid4().hex
     request_datetime = datetime.now(timezone.utc).isoformat()
@@ -115,14 +132,29 @@ def serve_language_model_controller(prompt: str) -> str:
     return output
 
 
+@app.post("/generate/text", response_model_exclude_defaults=True)
+async def serve_text_to_text(
+        request: Request,
+        body: TextModelRequest = Body(...),
+        urls_content: str = Depends(get_urls_content),
+        rag_content: str = Depends(get_rag_content),
+) -> TextModelResponse:
+    prompt = body.prompt + ' ' + urls_content + ' ' + rag_content
+
+    pipe = models['text']
+    content = generate_text(pipe, prompt)
+
+    return TextModelResponse(content=content, ip=request.client.host, model=body.model)
+
+
 @app.get(
     "/generate/audio",
     responses={status.HTTP_200_OK: {"content": {"audio/wav": {}}}},
     response_class=StreamingResponse,
 )
 def serve_text_to_audio_model_controller(
-    prompt: str,
-    preset: VoicePresets = "v2/en_speaker_1",
+        prompt: str,
+        preset: VoicePresets = "v2/en_speaker_1",
 ):
     processor, model = load_audio_model()
     output, sample_rate = generate_audio(processor, model, prompt, preset)
@@ -147,7 +179,7 @@ def serve_text_to_image_model_controller(prompt: str):
     response_class=StreamingResponse,
 )
 def serve_image_to_video_model_controller(
-    image: bytes = File(...), num_frames: int = 25
+        image: bytes = File(...), num_frames: int = 25
 ):
     image = Image.open(BytesIO(image))
     model = load_video_model()
@@ -163,7 +195,7 @@ def serve_image_to_video_model_controller(
     response_class=StreamingResponse,
 )
 def serve_text_to_3d_model_controller(
-    prompt: str, num_inference_steps: int = 25
+        prompt: str, num_inference_steps: int = 25
 ):
     model = load_3d_model()
     mesh = generate_3d_geometry(model, prompt, num_inference_steps)
@@ -199,3 +231,53 @@ def serve_openai_language_model_controller(prompt: str) -> str | None:
         ],
     )
     return response.choices[0].message.content
+
+
+@app.get("/generate/ollama/text")
+async def serve_ollama_text(prompt: str) -> str | None:
+    try:
+        response = await ollama.AsyncClient().generate(
+            model='qwen3-coder:480b-cloud',
+            prompt=prompt,
+        )
+        return response.response
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=str(e),
+        )
+
+
+@app.post("/upload")
+async def file_upload(
+        file: Annotated[UploadFile, File(description="Uploaded PDF documents")],
+        bg_text_processor: BackgroundTasks,
+):
+    if file.content_type != "application/pdf":
+        raise HTTPException(
+            detail=f'Only uploading PDF documents are supported',
+            status_code=status.HTTP_400_BAD_REQUEST,
+        )
+
+    try:
+        filepath = await save_file(file)
+        bg_text_processor.add_task(pdf_text_extractor, filepath)
+        bg_text_processor.add_task(vector_service.store_file_content_in_db,
+                                   filepath.replace('pdf', 'txt'),
+                                   512,
+                                   'knowledgebase',
+                                   768,
+                                   )
+    except Exception as e:
+        raise HTTPException(
+            detail=f'An error occurred while saving file - Error: {e}',
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+        )
+
+    return {'filename': file.filename, 'message': 'File uploaded successfully'}
+
+
+if __name__ == '__main__':
+    import uvicorn
+
+    uvicorn.run(app)

@@ -1,5 +1,5 @@
 import bentoml
-from models import load_image_model
+from app.models import load_image_model
 
 
 @bentoml.service(
