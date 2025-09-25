@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport"
+          content="width=device-width, user-scalable=no, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0">
+    <meta http-equiv="X-UA-Compatible" content="ie=edge">
+    <title>SSE with EventSource API</title>
+</head>
+<body>
+<button id="streambtn">Start Streaming</button>
+<label for="messageInput">Enter your prompt:</label>
+<input type="text" id="messageInput" placeholder="Enter your prompt">
+<div style="padding-top: 10px" id="responseContainer"></div>
+<script type="text/javascript">
+    let source;
+
+    const button = document.getElementById('streambtn');
+    const container = document.getElementById('responseContainer');
+    const input = document.getElementById('messageInput');
+
+    const resetForm = () => {
+        input.value = '';
+        container.textContent = '';
+    };
+
+    const handleOpen = () => {
+        console.log('Connection was opened');
+    };
+
+    const handleMessage = (event) => {
+        if (event.data === '[DONE]') {
+            source.close();
+            console.log('Connection was closed');
+            return;
+        }
+
+        container.textContent += event.data;
+    }
+
+    const handleClose = (event) => {
+        console.error(event);
+        source.close();
+    }
+
+    button.addEventListener('click', () => {
+        const message = input.value;
+        const url = `http://localhost:8000/generate/text/stream?prompt=${encodeURIComponent(message)}`;
+
+        resetForm();
+
+        source = new EventSource(url);
+        source.addEventListener('open', handleOpen, false);
+        source.addEventListener('message', handleMessage, false);
+        source.addEventListener('error', handleClose, false);
+
+    });
+</script>
+</body>
+</html>

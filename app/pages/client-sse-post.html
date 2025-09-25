@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport"
+          content="width=device-width, user-scalable=no, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0">
+    <meta http-equiv="X-UA-Compatible" content="ie=edge">
+    <title>SSE with EventSource API</title>
+</head>
+<body>
+<button id="streambtn">Start Streaming</button>
+<label for="messageInput">Enter your prompt:</label>
+<input type="text" id="messageInput" placeholder="Enter your prompt">
+<div style="padding-top: 10px" id="responseContainer"></div>
+<script type="text/javascript">
+    let source;
+
+    const button = document.getElementById('streambtn');
+    const container = document.getElementById('responseContainer');
+    const input = document.getElementById('messageInput');
+
+    const resetForm = () => {
+        input.value = '';
+        container.textContent = '';
+    };
+
+
+    async function stream(message) {
+        const response = await fetch('http://localhost:8000/generate/text/stream', {
+            method: 'POST',
+            cache: 'no-cache',
+            keepalive: true,
+            headers: {
+                'Content-Type': 'application/json',
+                'Accept': 'text/event-stream',
+            },
+            body: JSON.stringify({
+                prompt: message,
+            })
+        });
+
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+
+        while (true) {
+            const {value, done} = await reader.read();
+            if (done) break;
+            container.textContent += decoder.decode(value).substring(5);
+        }
+    }
+
+    button.addEventListener('click', async function () {
+            const msg = input.value;
+            resetForm();
+            await stream(msg);
+        }
+    );
+</script>
+</body>
+</html>

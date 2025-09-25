@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport"
+          content="width=device-width, user-scalable=no, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0">
+    <meta http-equiv="X-UA-Compatible" content="ie=edge">
+    <title>Stream with WebSocket</title>
+</head>
+<body>
+<button id="streambtn">Start Streaming</button>
+<button id="closebtn">Close Connection</button>
+<label for="messageInput">Enter your prompt:</label>
+<input type="text" id="messageInput" placeholder="Enter your prompt">
+<div style="padding-top: 10px" id="responseContainer"></div>
+<script type="text/javascript">
+    let source;
+
+    const streamButton = document.getElementById('streambtn');
+    const closeButton = document.getElementById('closebtn');
+    const input = document.getElementById('messageInput');
+    const container = document.getElementById('responseContainer');
+
+    let ws;
+    let retryCount = 0;
+    const maxRetries = 5;
+    let isError = false;
+
+    function sleep(ms) {
+        return new Promise(resolve => setTimeout(resolve, ms));
+    }
+
+    function connectWebSocket() {
+        ws = new WebSocket('ws://localhost:8000/generate/text/streams');
+
+        ws.onopen = handleOpen;
+        ws.onmessage = handleMessage;
+        ws.onclose = handleClose;
+        ws.onerror = handleError;
+    }
+
+    function handleOpen() {
+        console.log('WebSocket Connected opened');
+        retryCount = 0;
+        isError = false;
+    }
+
+    function handleMessage(event) {
+        container.textContent += event.data;
+    }
+
+    async function handleClose() {
+        console.log('WebSocket connection closed');
+        if (isError && retryCount < maxRetries) {
+            console.warn('Retrying connection...');
+            await sleep(Math.pow(2, retryCount) * 1000);
+            retryCount++;
+            connectWebSocket();
+        } else if (isError) {
+            console.error('Mac retries reached. Could not reconnect.');
+        }
+    }
+
+    function handleError(error) {
+        console.error('WebSocket connection error:', error);
+        isError = true;
+        ws.close();
+    }
+
+    const resetForm = () => {
+        input.value = '';
+        container.textContent = '';
+    };
+
+    streamButton.addEventListener('click', () => {
+        const prompt = input.value;
+        if (prompt && ws && ws.readyState === WebSocket.OPEN) {
+            ws.send(prompt);
+        }
+        resetForm();
+    });
+
+    closeButton.addEventListener('click', () => {
+        isError = false;
+        if (ws) {
+            ws.close();
+        }
+    })
+
+    connectWebSocket();
+</script>
+</body>
+</html>

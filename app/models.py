@@ -15,7 +15,7 @@ from diffusers import (
     ShapEPipeline,
 )
 from PIL import Image
-from schemas import VoicePresets
+from app.schemas import VoicePresets
 
 
 device = torch.device("cuda" if torch.cuda.is_available() else "cpu")

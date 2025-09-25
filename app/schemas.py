@@ -13,7 +13,7 @@ from pydantic import (
     HttpUrl,
 )
 
-from utils import count_tokens
+from app.utils import count_tokens
 
 VoicePresets = Literal["v2/en_speaker_1", "v2/en_speaker_9"]
 
