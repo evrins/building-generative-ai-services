@@ -1,7 +1,7 @@
 # main.py
 
-from fastapi import BackgroundTasks, FastAPI
 import aiofiles
+from fastapi import BackgroundTasks, FastAPI
 
 ...
 

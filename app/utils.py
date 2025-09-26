@@ -1,18 +1,18 @@
-from io import BytesIO
-import soundfile
-import numpy as np
-import av
 import os
 import tempfile
+from io import BytesIO
 from pathlib import Path
+from typing import Literal
 
+import av
+import numpy as np
 import open3d as o3d
+import soundfile
 import tiktoken
 import torch
 from diffusers.pipelines.shap_e.renderer import MeshDecoderOutput
 from loguru import logger
-
-from schemas import SupportedModel, price_table
+from PIL import Image
 
 
 def audio_array_to_buffer(audio_array: np.ndarray, sample_rate: int) -> BytesIO:
@@ -22,13 +22,9 @@ def audio_array_to_buffer(audio_array: np.ndarray, sample_rate: int) -> BytesIO:
     return buffer
 
 
-from typing import Literal
-
-from PIL import Image
-from io import BytesIO
-
-
-def img_to_bytes(image: Image.Image, img_format: Literal["PNG", "JPEG"] = "PNG") -> bytes:
+def img_to_bytes(
+        image: Image.Image, img_format: Literal["PNG", "JPEG"] = "PNG"
+) -> bytes:
     buffer = BytesIO()
     image.save(buffer, format=img_format)
     return buffer.getvalue()
@@ -57,8 +53,12 @@ def mesh_to_obj_buffer(mesh: MeshDecoderOutput) -> BytesIO:
     mesh_o3d.triangles = o3d.utility.Vector3iVector(mesh.faces.cpu().detach().numpy())
 
     if len(mesh.vertex_channels) == 3:  # You have color channels
-        vert_color = torch.stack([mesh.vertex_channels[channel] for channel in "RGB"], dim=1)
-        mesh_o3d.vertex_colors = o3d.utility.Vector3dVector(vert_color.cpu().detach().numpy())
+        vert_color = torch.stack(
+            [mesh.vertex_channels[channel] for channel in "RGB"], dim=1
+        )
+        mesh_o3d.vertex_colors = o3d.utility.Vector3dVector(
+            vert_color.cpu().detach().numpy()
+        )
 
     with tempfile.NamedTemporaryFile(delete=False, suffix=".obj") as tmp:
         o3d.io.write_triangle_mesh(Path(tmp.name), mesh_o3d, write_ascii=True)
@@ -76,17 +76,16 @@ def count_tokens(text: str | None) -> int:
     enc = tiktoken.encoding_for_model("gpt-4o")
     return len(enc.encode(text))
 
-
-def calculate_usage_costs(
-    prompt: str,
-    response: str | None,
-    model: SupportedModel,
-) -> tuple[float, float, float]:
-    if model not in price_table:
-        # raise at runtime - in case someone ignores type errors
-        raise ValueError(f"Cost calculation is not supported for {model} model.")
-    price = price_table[model]
-    req_costs = price * count_tokens(prompt) / 1000
-    res_costs = price * count_tokens(response) / 1000
-    total_costs = req_costs + res_costs
-    return req_costs, res_costs, total_costs
+# def calculate_usage_costs(
+#     prompt: str,
+#     response: str | None,
+#     model: SupportedModel,
+# ) -> tuple[float, float, float]:
+#     if model not in price_table:
+#         # raise at runtime - in case someone ignores type errors
+#         raise ValueError(f"Cost calculation is not supported for {model} model.")
+#     price = price_table[model]
+#     req_costs = price * count_tokens(prompt) / 1000
+#     res_costs = price * count_tokens(response) / 1000
+#     total_costs = req_costs + res_costs
+#     return req_costs, res_costs, total_costs

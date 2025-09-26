@@ -1,8 +1,9 @@
 # utils.py
 
 from io import BytesIO
-from PIL import Image
+
 import av
+from PIL import Image
 
 
 def export_to_video_buffer(images: list[Image.Image]) -> BytesIO:

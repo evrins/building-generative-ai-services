@@ -10,9 +10,7 @@ def load_3d_model() -> ShapEPipeline:
     return pipe
 
 
-def generate_3d_geometry(
-    pipe: ShapEPipeline, prompt: str, num_inference_steps: int
-):
+def generate_3d_geometry(pipe: ShapEPipeline, prompt: str, num_inference_steps: int):
     images = pipe(
         prompt,
         guidance_scale=15.0,

@@ -11,19 +11,14 @@ class VectorRepository:
         self.db_client = AsyncQdrantClient(host=host, port=port)
 
     async def create_collection(self, collection_name: str, size: int) -> bool:
-        vectors_config = models.VectorParams(
-            size=size, distance=models.Distance.COSINE
-        )
+        vectors_config = models.VectorParams(size=size, distance=models.Distance.COSINE)
         response = await self.db_client.get_collections()
 
         collection_exists = any(
-            collection.name == collection_name
-            for collection in response.collections
+            collection.name == collection_name for collection in response.collections
         )
         if collection_exists:
-            logger.debug(
-                f"Collection {collection_name} already exists - recreating it"
-            )
+            logger.debug(f"Collection {collection_name} already exists - recreating it")
             await self.db_client.delete_collection(collection_name)
             return await self.db_client.create_collection(
                 collection_name,

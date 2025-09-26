@@ -17,7 +17,7 @@ if prompt := st.chat_input("Write your prompt in this input field"):
         st.text(prompt)
 
     response = requests.get(
-        f"http://localhost:8000/generate/image", params={"prompt": prompt}
+        "http://localhost:8000/generate/image", params={"prompt": prompt}
     )
     response.raise_for_status()
 

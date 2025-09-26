@@ -1,6 +1,7 @@
 import os
-from fastapi import FastAPI, Body
-from openai import OpenAI, AsyncOpenAI
+
+from fastapi import Body, FastAPI
+from openai import AsyncOpenAI, OpenAI
 
 app = FastAPI()
 

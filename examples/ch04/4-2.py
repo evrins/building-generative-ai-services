@@ -1,9 +1,9 @@
 # utils.py
 
 from typing import Literal, TypeAlias
-from loguru import logger
-import tiktoken
 
+import tiktoken
+from loguru import logger
 
 SupportedModels: TypeAlias = Literal["gpt-3.5", "gpt-4"]
 PriceTable: TypeAlias = dict[SupportedModels, float]

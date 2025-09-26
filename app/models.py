@@ -1,22 +1,22 @@
-import torch
 import numpy as np
+import torch
+from diffusers import (
+    DiffusionPipeline,
+    ShapEPipeline,
+    StableDiffusionInpaintPipelineLegacy,
+    StableVideoDiffusionPipeline,
+)
+from PIL import Image
 from transformers import (
-    AutoProcessor,
     AutoModel,
-    BarkProcessor,
+    AutoProcessor,
     BarkModel,
+    BarkProcessor,
     Pipeline,
     pipeline,
 )
-from diffusers import (
-    DiffusionPipeline,
-    StableDiffusionInpaintPipelineLegacy,
-    StableVideoDiffusionPipeline,
-    ShapEPipeline,
-)
-from PIL import Image
-from schemas import VoicePresets
 
+from app.schemas import VoicePresets
 
 device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
@@ -119,9 +119,7 @@ def load_3d_model() -> ShapEPipeline:
     return pipe
 
 
-def generate_3d_geometry(
-    pipe: ShapEPipeline, prompt: str, num_inference_steps: int
-):
+def generate_3d_geometry(pipe: ShapEPipeline, prompt: str, num_inference_steps: int):
     images = pipe(
         prompt,
         guidance_scale=15.0,

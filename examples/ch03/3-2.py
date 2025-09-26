@@ -1,7 +1,7 @@
 # main.py
 
 from fastapi import FastAPI
-from models import load_text_model, generate_text
+from models import generate_text, load_text_model
 
 app = FastAPI()
 

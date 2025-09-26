@@ -1,8 +1,8 @@
 # main.py
 
 from fastapi import FastAPI, Request
-from schemas import TextModelRequest, TextModelResponse
 from models import generate_text
+from schemas import TextModelRequest, TextModelResponse
 
 # Remove the asynccontextmanager to remove tinyLlama from FastAPI <1>
 # @asynccontextmanager

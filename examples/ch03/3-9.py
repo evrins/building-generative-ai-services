@@ -13,7 +13,7 @@ for message in st.session_state.messages:
 if prompt := st.chat_input("Write your prompt in this input field"):
     ...
     response = requests.get(
-        f"http://localhost:8000/generate/image", params={"prompt": prompt}
+        "http://localhost:8000/generate/image", params={"prompt": prompt}
     )
     response.raise_for_status()
     with st.chat_message("assistant"):

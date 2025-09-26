@@ -1,11 +1,11 @@
 # main.py
 
-from fastapi import status, FastAPI, File
-from fastapi.responses import StreamingResponse
 from io import BytesIO
-from PIL import Image
 
-from models import load_video_model, generate_video
+from fastapi import FastAPI, File, status
+from fastapi.responses import StreamingResponse
+from models import generate_video, load_video_model
+from PIL import Image
 from utils import export_to_video_buffer
 
 app = FastAPI()
@@ -22,6 +22,4 @@ def serve_image_to_video_model_controller(
     image = Image.open(BytesIO(image))
     model = load_video_model()
     frames = generate_video(model, image, num_frames)
-    return StreamingResponse(
-        export_to_video_buffer(frames), media_type="video/mp4"
-    )
+    return StreamingResponse(export_to_video_buffer(frames), media_type="video/mp4")

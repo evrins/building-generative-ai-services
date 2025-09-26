@@ -1,6 +1,7 @@
 # upload.py
 
 import os
+
 import aiofiles
 from aiofiles.os import makedirs
 from fastapi import UploadFile
@@ -19,8 +20,9 @@ async def save_file(file: UploadFile) -> str:
 
 # main.py
 
-from fastapi import FastAPI, HTTPException, status, File
 from typing import Annotated
+
+from fastapi import FastAPI, File, HTTPException, status
 from upload import save_file
 
 app = FastAPI()
@@ -28,11 +30,11 @@ app = FastAPI()
 
 @app.post("/upload")
 async def file_upload_controller(
-    file: Annotated[UploadFile, File(description="Uploaded PDF documents")]
+    file: Annotated[UploadFile, File(description="Uploaded PDF documents")],
 ):
     if file.content_type != "application/pdf":
         raise HTTPException(
-            detail=f"Only uploading PDF documents are supported",
+            detail="Only uploading PDF documents are supported",
             status_code=status.HTTP_400_BAD_REQUEST,
         )
     try:

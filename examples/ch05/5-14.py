@@ -7,7 +7,9 @@ from schemas import TextModelRequest, TextModelResponse
 
 
 async def get_rag_content(body: TextModelRequest = Body(...)) -> str:
-    rag_content = await vector_service.search("knowledgebase", embed(body.prompt), 3, 0.7)
+    rag_content = await vector_service.search(
+        "knowledgebase", embed(body.prompt), 3, 0.7
+    )
     rag_content_str = "\n".join([c.payload["original_text"] for c in rag_content])
 
     return rag_content_str
@@ -15,9 +17,8 @@ async def get_rag_content(body: TextModelRequest = Body(...)) -> str:
 
 # main.py
 
-from fastapi import FastAPI, Body, Depends, Request
-from dependencies import TextModelRequest
-from dependencies import get_rag_content, get_urls_content
+from dependencies import TextModelRequest, get_rag_content, get_urls_content
+from fastapi import Body, Depends, FastAPI, Request
 from models import generate_text
 
 app = FastAPI()

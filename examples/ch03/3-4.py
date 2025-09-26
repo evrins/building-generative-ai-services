@@ -6,10 +6,10 @@ VoicePresets = Literal["v2/en_speaker_1", "v2/en_speaker_9"]
 
 # models.py
 
-import torch
 import numpy as np
-from transformers import AutoProcessor, AutoModel, BarkProcessor, BarkModel
+import torch
 from schemas import VoicePresets
+from transformers import AutoModel, AutoProcessor, BarkModel, BarkProcessor
 
 device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 

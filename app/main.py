@@ -1,37 +1,110 @@
-from contextlib import asynccontextmanager
-from typing import AsyncIterator, Awaitable, Callable
-from io import BytesIO
 import csv
+import os
 import time
+from contextlib import asynccontextmanager
 from datetime import datetime, timezone
+from io import BytesIO
+from typing import AsyncIterator, Awaitable, Callable
 from uuid import uuid4
 
+import asyncstdlib
 import httpx
-from PIL import Image
-from fastapi import FastAPI, status, File, Request, Response
+import ollama
+from dotenv import load_dotenv
+from fastapi import (
+    BackgroundTasks,
+    FastAPI,
+    File,
+    HTTPException,
+    Request,
+    Response,
+    status,
+)
 from fastapi.responses import StreamingResponse
 from openai import OpenAI
-from models import (
-    load_text_model,
-    generate_text,
-    load_image_model,
-    generate_image,
-    load_audio_model,
+from PIL import Image
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.database import DBSessionDep, engine
+from app.entities import Conversation, Message
+from app.models import (
+    generate_3d_geometry,
     generate_audio,
-    load_video_model,
+    generate_image,
+    generate_text,
     generate_video,
     load_3d_model,
-    generate_3d_geometry,
+    load_audio_model,
+    load_image_model,
+    load_text_model,
+    load_video_model,
 )
-from schemas import VoicePresets
-from utils import (
+from app.repository.conversations import ConversationRepository
+from app.repository.messages import MessageRepository
+from app.router.conversations import router as conversations_router
+from app.schemas import (
+    ConversationCreate,
+    ConversationUpdate,
+    VoicePresets,
+)
+from app.stream import ollama_chat_client
+from app.utils import (
     audio_array_to_buffer,
-    img_to_bytes,
     export_to_video_buffer,
+    img_to_bytes,
     mesh_to_obj_buffer,
 )
 
-openai_client = OpenAI()
+load_dotenv()
+
+openai_client = OpenAI(
+    api_key=os.environ.get("OPENROUTER_API_KEY"),
+    base_url="https://openrouter.ai/api/v1",
+)
+
+
+async def store_message(
+        prompt_content: str,
+        response_content: str,
+        conversation_id: int,
+        session: AsyncSession,
+):
+    message = Message(
+        conversation_id=conversation_id,
+        prompt_content=prompt_content,
+        response_content=response_content,
+    )
+    await MessageRepository(session=session).create(message)
+
+
+async def update_conversation(
+        init_prompt: str,
+        uid: int,
+        session: AsyncSession,
+) -> Conversation:
+    response = ollama.chat(
+        model='qwen3-coder:480b-cloud',
+        messages=[
+            {
+                'role': 'system',
+                'content': 'give a single simple title for the conversation based on the user prompt',
+            },
+            {
+                'role': 'user',
+                'content': init_prompt,
+            }
+        ]
+    )
+
+    title = response.message.content
+    conversation_update = ConversationUpdate(
+        title=title,
+        model_type='ollama',
+    )
+
+    return await ConversationRepository(session=session).update(uid, conversation_update)
+
+
 system_prompt = "You are a helpful assistant."
 
 models = {}
@@ -40,12 +113,12 @@ models = {}
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     models["text2image"] = load_image_model()
-
     yield
 
     ...  # Run cleanup code here
 
     models.clear()
+    await engine.dispose()
 
 
 app = FastAPI(lifespan=lifespan)
@@ -63,7 +136,7 @@ csv_header = [
 
 @app.middleware("http")
 async def monitor_service(
-    req: Request, call_next: Callable[[Request], Awaitable[Response]]
+        req: Request, call_next: Callable[[Request], Awaitable[Response]]
 ) -> Response:
     request_id = uuid4().hex
     request_datetime = datetime.now(timezone.utc).isoformat()
@@ -121,8 +194,8 @@ def serve_language_model_controller(prompt: str) -> str:
     response_class=StreamingResponse,
 )
 def serve_text_to_audio_model_controller(
-    prompt: str,
-    preset: VoicePresets = "v2/en_speaker_1",
+        prompt: str,
+        preset: VoicePresets = "v2/en_speaker_1",
 ):
     processor, model = load_audio_model()
     output, sample_rate = generate_audio(processor, model, prompt, preset)
@@ -147,14 +220,12 @@ def serve_text_to_image_model_controller(prompt: str):
     response_class=StreamingResponse,
 )
 def serve_image_to_video_model_controller(
-    image: bytes = File(...), num_frames: int = 25
+        image: bytes = File(...), num_frames: int = 25
 ):
     image = Image.open(BytesIO(image))
     model = load_video_model()
     frames = generate_video(model, image, num_frames)
-    return StreamingResponse(
-        export_to_video_buffer(frames), media_type="video/mp4"
-    )
+    return StreamingResponse(export_to_video_buffer(frames), media_type="video/mp4")
 
 
 @app.get(
@@ -162,17 +233,11 @@ def serve_image_to_video_model_controller(
     responses={status.HTTP_200_OK: {"content": {"model/obj": {}}}},
     response_class=StreamingResponse,
 )
-def serve_text_to_3d_model_controller(
-    prompt: str, num_inference_steps: int = 25
-):
+def serve_text_to_3d_model_controller(prompt: str, num_inference_steps: int = 25):
     model = load_3d_model()
     mesh = generate_3d_geometry(model, prompt, num_inference_steps)
-    response = StreamingResponse(
-        mesh_to_obj_buffer(mesh), media_type="model/obj"
-    )
-    response.headers["Content-Disposition"] = (
-        f"attachment; filename={prompt}.obj"
-    )
+    response = StreamingResponse(mesh_to_obj_buffer(mesh), media_type="model/obj")
+    response.headers["Content-Disposition"] = f"attachment; filename={prompt}.obj"
     return response
 
 
@@ -199,3 +264,33 @@ def serve_openai_language_model_controller(prompt: str) -> str | None:
         ],
     )
     return response.choices[0].message.content
+
+
+@app.get("/generate/text/stream")
+async def stream_ollama(
+        prompt: str,
+        background_task: BackgroundTasks,
+        session: DBSessionDep,
+        conversation_id: int | None = None,
+) -> StreamingResponse:
+    if conversation_id is None:
+        conversation = await ConversationRepository(session).create(
+            ConversationCreate(title=prompt, model_type='ollama'))
+        background_task.add_task(
+            update_conversation, prompt, conversation.id, session
+        )
+    else:
+        conversation = await ConversationRepository(session).get(conversation_id)
+        if conversation is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Conversation not found")
+
+    response = ollama_chat_client.chat_stream(prompt)
+
+    stream_1, stream_2 = asyncstdlib.tee(response)
+    background_task.add_task(
+        store_message, prompt, ''.join([it async for it in stream_1]), conversation.id, session
+    )
+    return StreamingResponse(stream_2)
+
+
+app.include_router(conversations_router)

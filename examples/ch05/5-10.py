@@ -8,7 +8,9 @@ from transformers import AutoModel
 
 DEFAULT_CHUNK_SIZE = 1024 * 1024 * 50  # 50 megabytes
 
-embedder = AutoModel.from_pretrained("jinaai/jina-embeddings-v2-base-en", trust_remote_code=True)
+embedder = AutoModel.from_pretrained(
+    "jinaai/jina-embeddings-v2-base-en", trust_remote_code=True
+)
 
 
 async def load(filepath: str) -> AsyncGenerator[str, Any]:

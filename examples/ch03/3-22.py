@@ -3,8 +3,9 @@
 import csv
 import time
 from datetime import datetime, timezone
-from uuid import uuid4
 from typing import Awaitable, Callable
+from uuid import uuid4
+
 from fastapi import FastAPI, Request, Response
 
 # preload model with a lifespan

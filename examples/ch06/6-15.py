@@ -1,10 +1,11 @@
 # main.py
 
 import asyncio
+
 from fastapi import FastAPI
 from fastapi.websockets import WebSocket, WebSocketDisconnect
 from loguru import logger
-from stream import ws_manager, azure_chat_client
+from stream import azure_chat_client, ws_manager
 
 app = FastAPI()
 

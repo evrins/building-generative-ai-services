@@ -1,7 +1,8 @@
 # main.py
 
-from fastapi import BackgroundTasks, FastAPI, File, UploadFile, status, HTTPException
 from typing import Annotated
+
+from fastapi import BackgroundTasks, FastAPI, File, HTTPException, UploadFile, status
 from rag import pdf_text_extractor, vector_service
 
 app = FastAPI()

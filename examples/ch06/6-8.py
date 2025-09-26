@@ -2,6 +2,7 @@
 
 import asyncio
 from typing import AsyncGenerator
+
 from huggingface_hub import AsyncInferenceClient
 
 client = AsyncInferenceClient("http://localhost:8080")

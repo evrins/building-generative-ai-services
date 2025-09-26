@@ -22,7 +22,7 @@ if prompt := st.chat_input("Write your prompt in this input field"):
         st.text(prompt)
 
     response = requests.get(
-        f"http://localhost:8000/generate/audio", params={"prompt": prompt}
+        "http://localhost:8000/generate/audio", params={"prompt": prompt}
     ).content
     response.raise_for_status()
 

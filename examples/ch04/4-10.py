@@ -1,7 +1,8 @@
 # schemas.py
 
 from typing import Annotated
-from pydantic import computed_field, Field
+
+from pydantic import Field, computed_field
 from utils import count_tokens
 
 ...

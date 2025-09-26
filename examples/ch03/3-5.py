@@ -1,8 +1,9 @@
 # utils.py
 
 from io import BytesIO
-import soundfile
+
 import numpy as np
+import soundfile
 
 
 def audio_array_to_buffer(audio_array: np.array, sample_rate: int) -> BytesIO:
@@ -16,8 +17,7 @@ def audio_array_to_buffer(audio_array: np.array, sample_rate: int) -> BytesIO:
 
 from fastapi import FastAPI, status
 from fastapi.responses import StreamingResponse
-
-from models import load_audio_model, generate_audio
+from models import generate_audio, load_audio_model
 from schemas import VoicePresets
 from utils import audio_array_to_buffer
 

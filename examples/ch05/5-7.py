@@ -2,7 +2,6 @@
 
 from fastapi import Body
 from loguru import logger
-
 from schemas import TextModelRequest
 from scraper import extract_urls, fetch_all
 
@@ -20,8 +19,7 @@ async def get_urls_content(body: TextModelRequest = Body(...)) -> str:
 
 # main.py
 
-from fastapi import FastAPI, Body, Depends, Request
-from dependencies import construct_prompt
+from fastapi import Body, Depends, FastAPI, Request
 from schemas import TextModelResponse
 
 app = FastAPI()

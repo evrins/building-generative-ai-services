@@ -3,6 +3,7 @@
 import asyncio
 import os
 from typing import AsyncGenerator
+
 from openai import AsyncAzureOpenAI
 
 
@@ -33,7 +34,7 @@ class AzureOpenAIChatClient:
             yield f"data: {chunk.choices[0].delta.content or ''}\n\n"
             await asyncio.sleep(0.05)
 
-        yield f"data: [DONE]\n\n"
+        yield "data: [DONE]\n\n"
 
 
 azure_chat_client = AzureOpenAIChatClient()

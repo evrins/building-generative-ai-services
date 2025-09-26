@@ -11,12 +11,8 @@ from diffusers.pipelines.shap_e.renderer import MeshDecoderOutput
 
 def mesh_to_obj_buffer(mesh: MeshDecoderOutput) -> BytesIO:
     mesh_o3d = o3d.geometry.TriangleMesh()
-    mesh_o3d.vertices = o3d.utility.Vector3dVector(
-        mesh.verts.cpu().detach().numpy()
-    )
-    mesh_o3d.triangles = o3d.utility.Vector3iVector(
-        mesh.faces.cpu().detach().numpy()
-    )
+    mesh_o3d.vertices = o3d.utility.Vector3dVector(mesh.verts.cpu().detach().numpy())
+    mesh_o3d.triangles = o3d.utility.Vector3iVector(mesh.faces.cpu().detach().numpy())
 
     if len(mesh.vertex_channels) == 3:  # You have color channels
         vert_color = torch.stack(

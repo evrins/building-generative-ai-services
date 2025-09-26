@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 from typing import Literal, TypeAlias
+
 from utils import count_tokens
 
 SupportedModels: TypeAlias = Literal["gpt-3.5", "gpt-4"]

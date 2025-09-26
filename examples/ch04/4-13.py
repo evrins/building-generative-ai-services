@@ -20,7 +20,7 @@ class TextModelResponse:
 # main.py
 
 from fastapi import Body, FastAPI, HTTPException, status
-from models import generate_text, load_text_model
+from models import generate_text
 from schemas import TextModelRequest, TextModelResponse
 from utils import count_tokens
 

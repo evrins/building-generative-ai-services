@@ -1,8 +1,8 @@
 # utils.py
+from io import BytesIO
 from typing import Literal
 
 from PIL import Image
-from io import BytesIO
 
 
 def img_to_bytes(
@@ -16,7 +16,7 @@ def img_to_bytes(
 # main.py
 
 from fastapi import FastAPI, Response, status
-from models import load_image_model, generate_image
+from models import generate_image, load_image_model
 from utils import img_to_bytes
 
 app = FastAPI

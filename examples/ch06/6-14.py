@@ -22,4 +22,4 @@ class AzureOpenAIChatClient:
                 )
                 await asyncio.sleep(0.05)
         if mode == "sse":
-            yield f"data: [DONE]\n\n"
+            yield "data: [DONE]\n\n"

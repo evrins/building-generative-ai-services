@@ -3,17 +3,18 @@ from typing import Annotated, Literal, TypeAlias
 from uuid import uuid4
 
 from pydantic import (
-    BaseModel,
-    Field,
-    PositiveInt,
     AfterValidator,
-    validate_call,
-    computed_field,
-    IPvAnyAddress,
+    BaseModel,
+    ConfigDict,
+    Field,
     HttpUrl,
+    IPvAnyAddress,
+    PositiveInt,
+    computed_field,
+    validate_call,
 )
 
-from utils import count_tokens
+from app.utils import count_tokens
 
 VoicePresets = Literal["v2/en_speaker_1", "v2/en_speaker_9"]
 
@@ -44,18 +45,14 @@ def is_valid_inference_step(
     num_inference_steps: int, model: SupportedImageModels
 ) -> int:
     if model == "tinysd" and num_inference_steps > 2000:
-        raise ValueError(
-            "TinySD model cannot have more than 2000 inference steps"
-        )
+        raise ValueError("TinySD model cannot have more than 2000 inference steps")
     return num_inference_steps
 
 
 OutputSize = Annotated[ImageSize, AfterValidator(is_square_image)]
 InferenceSteps = Annotated[
     int,
-    AfterValidator(
-        lambda v, values: is_valid_inference_step(v, values["model"])
-    ),
+    AfterValidator(lambda v, values: is_valid_inference_step(v, values["model"])),
 ]
 
 
@@ -103,3 +100,38 @@ class ImageModelRequest(ModelRequest):
 class ImageModelResponse(ModelResponse):
     size: ImageSize
     url: Annotated[str, HttpUrl] | None = None
+
+
+class ConversationBase(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    title: str
+    model_type: str
+
+
+class ConversationCreate(ConversationBase):
+    pass
+
+
+class ConversationUpdate(ConversationBase):
+    pass
+
+
+class ConversationOut(ConversationBase):
+    id: int
+    created_at: datetime
+    updated_at: datetime
+
+class MessageBase(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    prompt_content: str
+    response_content: str
+    prompt_tokens: int
+    response_tokens: int
+    status_code: int
+
+class MessageOut(MessageBase):
+    id: int
+    created_at: datetime
+    updated_at: datetime
